@@ -81,6 +81,10 @@ class _TranslateScreenState extends State<TranslateScreen> {
   }
 
   Future<void> _translate(String text) async {
+    // Режим фиксируется на момент запроса: если пользователь переключил
+    // «локально ↔ онлайн», пока запрос летел, его ответ устарел — как и
+    // ответ по другому тексту или направлению.
+    final modeAtRequest = _mode;
     setState(() {
       _loading = true;
       _error = null;
@@ -88,7 +92,7 @@ class _TranslateScreenState extends State<TranslateScreen> {
     });
     try {
       final Translation t;
-      if (_mode == 'local') {
+      if (modeAtRequest == 'local') {
         final output = await _local.translate(text, from: _from, to: _to);
         t = Translation(
           input: text,
@@ -102,7 +106,8 @@ class _TranslateScreenState extends State<TranslateScreen> {
       }
       if (!mounted ||
           _controller.text.trim() != text ||
-          _from != t.from) {
+          _from != t.from ||
+          _mode != modeAtRequest) {
         return; // устаревший ответ
       }
       setState(() {
@@ -111,11 +116,15 @@ class _TranslateScreenState extends State<TranslateScreen> {
         _displayOverride = null;
       });
     } catch (e) {
-      if (!mounted || _controller.text.trim() != text) return;
+      if (!mounted ||
+          _controller.text.trim() != text ||
+          _mode != modeAtRequest) {
+        return;
+      }
       setState(() {
         _error = e.toString().contains('HTTP 429')
             ? 'Переводчик просит подождать: слишком много запросов'
-            : _mode == 'local'
+            : modeAtRequest == 'local'
                 ? 'Локальный перевод не сработал — попробуйте онлайн-режим'
                 : 'Не удалось связаться с переводчиком';
         _loading = false;
@@ -143,9 +152,12 @@ class _TranslateScreenState extends State<TranslateScreen> {
     if (text.isNotEmpty) _translate(text);
   }
 
+  /// Пара для сохранения — ровно то, что сейчас показано: текст и
+  /// направление берутся из результата, а не из живого поля ввода
+  /// (в окне дебаунса они уже могут разойтись).
   (String en, String ru) get _pair {
-    final input = _controller.text.trim();
-    return _from == 'en' ? (input, _output) : (_output, input);
+    final t = _result!;
+    return t.from == 'en' ? (t.input, _output) : (_output, t.input);
   }
 
   bool get _isSaved {
@@ -155,9 +167,21 @@ class _TranslateScreenState extends State<TranslateScreen> {
   }
 
   Future<void> _save() async {
+    if (_result == null) return;
     final p = _pair;
     if (p.$1.isEmpty || p.$2.isEmpty) return;
-    final added = await widget.store.add(p.$1, p.$2);
+    bool added;
+    try {
+      added = await widget.store.add(p.$1, p.$2);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(
+          content: Text('Не удалось записать словарь — слово не сохранено'),
+        ));
+      return;
+    }
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()

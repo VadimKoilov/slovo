@@ -6,7 +6,6 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,6 +16,8 @@ import 'package:slovo/services/settings.dart';
 import 'package:slovo/services/translator.dart';
 import 'package:slovo/services/word_store.dart';
 import 'package:slovo/widgets/note_block.dart';
+
+import 'font_setup.dart';
 
 void mockTranslator() {
   TranslatorService.clientOverride = MockClient((request) async {
@@ -61,7 +62,7 @@ Future<WordStore> seededStore({bool empty = false}) async {
 void main() {
   // В тестах шрифты из сети не грузим: золотые файлы должны быть
   // детерминированными на любой машине.
-  GoogleFonts.config.allowRuntimeFetching = false;
+  setupTestFonts();
 
   testWidgets('переводчик на узком телефоне: без переполнений', (tester) async {
     mockTranslator();

@@ -1,5 +1,5 @@
 name: slovo
-description: "A new Flutter project."
+description: "Слово — персональный переводчик англ⇄рус с сохранением слов для заучивания."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -62,6 +62,11 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  # Шрифты вшиты в приложение: google_fonts берёт их из ассетов,
+  # без сетевого запроса при первом запуске (см. google_fonts, «asset mode»).
+  assets:
+    - assets/fonts/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

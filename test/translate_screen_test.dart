@@ -1,0 +1,139 @@
+// Виджет-тесты экрана переводчика: гонка движков и сохранение пары.
+// Сеть и локальный канал подменяются управляемыми Completer'ами.
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:slovo/main.dart';
+import 'package:slovo/services/settings.dart';
+import 'package:slovo/services/translator.dart';
+import 'package:slovo/services/word_store.dart';
+
+import 'font_setup.dart';
+
+late Completer<Object?> _localReply;
+
+void mockLocalEngine() {
+  const channel = MethodChannel('dev.slovo/local_translate');
+  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      .setMockMethodCallHandler(channel, (call) async => _localReply.future);
+}
+
+Future<WordStore> emptyStore() async {
+  SharedPreferences.setMockInitialValues({'engine_mode': 'local'});
+  final store = WordStore(await SharedPreferences.getInstance());
+  await store.load();
+  return store;
+}
+
+void main() {
+  setupTestFonts();
+
+  setUp(() {
+    _localReply = Completer<Object?>();
+    mockLocalEngine();
+    addTearDown(() {
+      TranslatorService.clientOverride = null;
+      const channel = MethodChannel('dev.slovo/local_translate');
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null);
+    });
+  });
+
+  Future<void> pumpTranslator(WidgetTester tester, WordStore store) async {
+    final prefs = await SharedPreferences.getInstance();
+    await tester.pumpWidget(SlovoApp(
+      store: store,
+      settings: Settings(prefs),
+      practiceRng: Random(42),
+    ));
+    await tester.pumpAndSettle(const Duration(seconds: 2));
+  }
+
+  testWidgets('поздний ответ локального движка не перебивает свежий онлайн-ответ',
+      (tester) async {
+    final store = await emptyStore();
+    final onlineReply = Completer<http.Response>();
+    TranslatorService.clientOverride = MockClient((request) async {
+      return onlineReply.future;
+    });
+
+    await pumpTranslator(tester, store);
+
+    // Локальный запрос ушёл и висит (канал не отвечает).
+    await tester.enterText(find.byType(TextField).first, 'hello');
+    await tester.pump(const Duration(milliseconds: 600));
+
+    // Переключаемся на онлайн — уходит второй запрос.
+    await tester.tap(find.text('онлайн'));
+    await tester.pump(const Duration(milliseconds: 600));
+
+    // Онлайн отвечает первым.
+    onlineReply.complete(http.Response.bytes(
+      utf8.encode(jsonEncode({
+        'sentences': [
+          {'trans': 'привет онлайн', 'orig': 'hello'},
+        ],
+        'dict': [],
+        'src': 'en',
+      })),
+      200,
+    ));
+    await tester.pumpAndSettle(const Duration(seconds: 2));
+    expect(find.text('привет онлайн'), findsOneWidget);
+
+    // Локальный ответ приезжает позже — должен быть отброшен как устаревший.
+    // runAsync: ответ канала резолвится в реальной зоне биндинга, без этого
+    // он может доехать только к разборке дерева (mounted=false).
+    await tester.runAsync(() async {
+      _localReply.complete('привет локально');
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    await tester.pumpAndSettle(const Duration(seconds: 2));
+
+    expect(find.text('привет локально'), findsNothing,
+        reason: 'устаревший ответ чужого режима не должен попасть на экран');
+    expect(find.text('привет онлайн'), findsOneWidget);
+  });
+
+  testWidgets('«Сохранить» в окне дебаунса хранит пару того, что показано',
+      (tester) async {
+    final store = await emptyStore();
+
+    await pumpTranslator(tester, store);
+
+    // Начальный перевод отвечает локальный движок (режим по умолчанию).
+    await tester.enterText(find.byType(TextField).first, 'let you in');
+    await tester.runAsync(() async {
+      _localReply.complete('впустить');
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    await tester.pumpAndSettle(const Duration(seconds: 2));
+    expect(find.text('впустить'), findsOneWidget);
+
+    // Правка ещё не «отпущена» дебаунсу — на экране прежний перевод.
+    await tester.enterText(find.byType(TextField).first, 'let you i');
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('впустить'), findsOneWidget);
+
+    // Сохраняем ровно в этом окне.
+    await tester.tap(find.text('Сохранить'));
+    await tester.pumpAndSettle(const Duration(seconds: 2));
+
+    expect(store.contains('let you in', 'впустить'), isTrue,
+        reason: 'пара должна совпадать с показанным переводом');
+    expect(store.contains('let you i', 'впустить'), isFalse,
+        reason: 'свежая правка ввода не должна склеиваться со старым ответом');
+
+    // Досыпаем висящий дебаунс, чтобы тест не кончился с незакрытым таймером.
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pumpAndSettle(const Duration(seconds: 2));
+  });
+}

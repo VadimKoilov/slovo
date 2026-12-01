@@ -166,7 +166,16 @@ class _WordRow extends StatelessWidget {
   final WordStore store;
 
   Future<void> _remove(BuildContext context, SavedWord word) async {
-    final removed = await store.remove(word.id);
+    SavedWord? removed;
+    try {
+      removed = await store.remove(word.id);
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Не удалось записать словарь — слово не удалено'),
+      ));
+      return;
+    }
     if (removed == null || !context.mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -175,7 +184,16 @@ class _WordRow extends StatelessWidget {
           content: Text('«${removed.en}» удалено'),
           action: SnackBarAction(
             label: 'Вернуть',
-            onPressed: () => store.restore(removed),
+            onPressed: () async {
+              try {
+                await store.restore(removed!);
+              } catch (_) {
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                  content: Text('Не удалось записать словарь — слово пропало'),
+                ));
+              }
+            },
           ),
         ),
       );
@@ -198,7 +216,16 @@ class _WordRow extends StatelessWidget {
             ),
           ),
           IconButton(
-            onPressed: () => store.toggleLearned(word.id),
+            onPressed: () async {
+              try {
+                await store.toggleLearned(word.id);
+              } catch (_) {
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                  content: Text('Не удалось записать словарь'),
+                ));
+              }
+            },
             tooltip: word.learned ? 'Вернуть в учение' : 'Выучено',
             icon: Icon(
               word.learned ? Icons.check_circle_rounded : Icons.check_circle_outline_rounded,

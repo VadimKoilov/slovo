@@ -6,9 +6,15 @@ class Settings {
 
   final SharedPreferences _prefs;
   static const _engineKey = 'engine_mode';
+  static const _engineModes = {'local', 'online'};
 
   /// 'local' или 'online'; по умолчанию локальный — мгновенно и офлайн.
-  String get engineMode => _prefs.getString(_engineKey) ?? 'local';
+  /// Битое значение (ручная правка хранилища) молча откатывается на
+  /// локальный, а не уводит в онлайн.
+  String get engineMode {
+    final value = _prefs.getString(_engineKey);
+    return _engineModes.contains(value) ? value! : 'local';
+  }
 
   set engineMode(String value) => _prefs.setString(_engineKey, value);
 }

@@ -25,12 +25,18 @@ class LocalEngine {
 
   Future<String> _translateMacos(String text, String from, String to) async {
     try {
-      return await _channel.invokeMethod<String>('translate', {
+      final output = await _channel.invokeMethod<String>('translate', {
             'text': text,
             'from': from,
             'to': to,
           }) ??
           '';
+      // null или пустая строка от канала — сбой, а не перевод: экран
+      // должен показать карточку ошибки, как на онлайн-движке.
+      if (output.trim().isEmpty) {
+        throw Exception('Пустой ответ локального переводчика');
+      }
+      return output;
     } on PlatformException catch (e) {
       throw Exception(e.message ?? 'Локальный перевод недоступен');
     }

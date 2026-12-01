@@ -81,8 +81,21 @@ class _PracticeScreenState extends State<PracticeScreen> {
 
   void _flip() => setState(() => _revealed = true);
 
-  void _know() {
-    if (!_review) widget.store.toggleLearned(_current.id);
+  /// Сбой записи не роняет сессию: карточка уже переведена в памяти,
+  /// а пользователю сообщаем, что прогресс мог не сохраниться.
+  Future<void> _safeToggle(String id) async {
+    try {
+      await widget.store.toggleLearned(id);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Не удалось записать словарь — прогресс мог не сохраниться'),
+      ));
+    }
+  }
+
+  Future<void> _know() async {
+    if (!_review) await _safeToggle(_current.id);
     setState(() {
       _knownCount++;
       _pos++;
@@ -91,8 +104,8 @@ class _PracticeScreenState extends State<PracticeScreen> {
     });
   }
 
-  void _dontKnow() {
-    if (_review) widget.store.toggleLearned(_current.id);
+  Future<void> _dontKnow() async {
+    if (_review) await _safeToggle(_current.id);
     final card = _deck.removeAt(_pos);
     final front = _frontIsEn.removeAt(_pos);
     _deck.add(card);

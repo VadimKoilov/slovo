@@ -2,6 +2,7 @@
 // Запуск: flutter test test/unit_tests.dart
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -9,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:slovo/models/saved_word.dart';
 import 'package:slovo/services/local_engine.dart';
+import 'package:slovo/services/settings.dart';
 import 'package:slovo/services/translator.dart';
 import 'package:slovo/services/word_store.dart';
 
@@ -45,7 +47,7 @@ void main() {
     expect(restored.words.single.id, id);
     expect(restored.toLearn.length, 1);
 
-    restored.toggleLearned(id);
+    await restored.toggleLearned(id);
     expect(restored.learned.length, 1);
     expect(restored.toLearn, isEmpty);
   });
@@ -98,6 +100,35 @@ void main() {
   test('LocalEngine без платформенной реализации бросает исключение', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
     // В тестовом окружении нет ни ML Kit, ни macOS-канала.
+    await expectLater(
+      LocalEngine().translate('hello', from: 'en', to: 'ru'),
+      throwsException,
+    );
+  });
+
+  test('Settings: битый engine_mode откатывается на локальный', () async {
+    SharedPreferences.setMockInitialValues({'engine_mode': 'сломано'});
+    final settings = Settings(await SharedPreferences.getInstance());
+    expect(settings.engineMode, 'local',
+        reason: 'некорректное значение не должно уводить в онлайн молча');
+  });
+
+  test('Settings: корректные значения читаются как есть', () async {
+    SharedPreferences.setMockInitialValues({'engine_mode': 'online'});
+    final settings = Settings(await SharedPreferences.getInstance());
+    expect(settings.engineMode, 'online');
+  });
+
+  test('LocalEngine: пустой ответ канала считается ошибкой', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    const channel = MethodChannel('dev.slovo/local_translate');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async => null);
+    addTearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null));
+    // null от канала — не «пустой перевод», а сбой: экран должен показать
+    // карточку ошибки, как это делает онлайн-парсер.
     await expectLater(
       LocalEngine().translate('hello', from: 'en', to: 'ru'),
       throwsException,

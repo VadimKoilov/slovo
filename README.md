@@ -54,8 +54,15 @@ dart run tool/probe_translate.dart   # проверка живого эндпо�
 ## Структура
 
 - `lib/services/translator.dart` — клиент и парсер переводчика (чистый Dart)
+- `lib/services/local_engine.dart` — локальная нейросеть: ML Kit на Android,
+  Translation framework на macOS 26+ (MethodChannel)
 - `lib/services/word_store.dart` — хранилище слов (ChangeNotifier)
+- `lib/services/settings.dart` — режим переводчика (локальный/онлайн)
 - `lib/screens/` — переводчик, словарь, тренировка, оболочка с навигацией
+- `lib/widgets/note_block.dart` — блок-«лист тетради»: общий контейнер
 - `lib/theme.dart` — дизайн-токены: «две чернила» (синее — английское,
-  красное — русское, зелёный — «зачёт»), линовка и красное поле тетради
+  красное — русское, зелёный — «зачёт»), линовка и красное поле тетради;
+  шрифты (Unbounded, IBM Plex) вшиты в `assets/fonts`
 - `tool/make_icon.swift` — генератор иконки приложения
+- `tool/probe_translate.dart`, `tool/probe_apple_translation.swift` —
+  живые проверки онлайн-эндпоинта и системного перевода
