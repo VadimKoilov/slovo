@@ -305,4 +305,76 @@ void main() {
     expect(store.contains('let you in', 'впустить и обрадоваться'), isTrue);
     expect(store.contains('let you in', 'впустить'), isFalse);
   });
+
+  testWidgets('пустая правка — отмена, в словарь уходит машинный перевод', (
+    tester,
+  ) async {
+    final store = await emptyStore();
+    await pumpTranslator(tester, store);
+
+    await tester.enterText(find.byType(TextField).first, 'let you in');
+    await tester.runAsync(() async {
+      _localReply.complete('впустить');
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    await tester.pumpAndSettle(const Duration(seconds: 2));
+
+    await tester.tap(find.byTooltip('Свой перевод'));
+    await tester.pumpAndSettle(const Duration(seconds: 2));
+    await tester.enterText(find.byType(TextField).at(1), '   ');
+    await tester.tap(find.text('Готово'));
+    await tester.pumpAndSettle(const Duration(seconds: 2));
+
+    expect(find.text('впустить'), findsOneWidget);
+    await tester.tap(find.text('Сохранить'));
+    await tester.pumpAndSettle(const Duration(seconds: 2));
+    expect(store.contains('let you in', 'впустить'), isTrue);
+  });
+
+  testWidgets(
+    'новый ввод закрывает правку и сбрасывает её к свежему переводу',
+    (tester) async {
+      final store = await emptyStore();
+      // Очередь ответов: у каждого запроса свой Completer.
+      final replies = <Completer<Object?>>[];
+      const channel = MethodChannel('dev.slovo/local_translate');
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            final completer = Completer<Object?>();
+            replies.add(completer);
+            return completer.future;
+          });
+
+      await pumpTranslator(tester, store);
+
+      await tester.enterText(find.byType(TextField).first, 'let you in');
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.runAsync(() async {
+        replies[0].complete('впустить');
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
+      await tester.pumpAndSettle(const Duration(seconds: 2));
+
+      await tester.tap(find.byTooltip('Свой перевод'));
+      await tester.pumpAndSettle(const Duration(seconds: 2));
+      expect(find.text('Готово'), findsOneWidget);
+
+      // Новый ввод во время правки: правка гаснет, приходит свежий перевод.
+      await tester.enterText(find.byType(TextField).first, 'goodbye');
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.runAsync(() async {
+        replies[1].complete('до свидания');
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
+      await tester.pumpAndSettle(const Duration(seconds: 2));
+
+      expect(find.text('Готово'), findsNothing);
+      expect(find.text('до свидания'), findsOneWidget);
+      expect(
+        store.contains('let you in', 'до свидания'),
+        isFalse,
+        reason: 'правка не должна склеиться с новым переводом',
+      );
+    },
+  );
 }

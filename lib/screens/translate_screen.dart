@@ -96,6 +96,9 @@ class _TranslateScreenState extends State<TranslateScreen> {
     setState(() {
       _loading = true;
       _error = null;
+      // Правка относится к прежнему результату: любой новый запрос
+      // (ввод, режим, направление) закрывает её единой точкой.
+      _editing = false;
       _requestedText = text;
     });
     try {
