@@ -187,6 +187,59 @@ void main() {
     );
   });
 
+  test('hasForeignScript: чужая письменность в en⇄ru-переводе', () {
+    // Реальный мусор системной нейросети macOS: «skating rink» → «зала溜жки».
+    expect(LocalEngine.hasForeignScript('зала溜жки на коньках'), isTrue);
+    expect(LocalEngine.hasForeignScript('こんにちは'), isTrue); // кана
+    expect(LocalEngine.hasForeignScript('안녕하세요'), isTrue); // хангыль
+    expect(LocalEngine.hasForeignScript('مرحبا'), isTrue); // арабица
+    expect(LocalEngine.hasForeignScript('שלום'), isTrue); // иврит
+    // Нормальные выводы: кириллица, латиница с диакритикой, типографика.
+    expect(LocalEngine.hasForeignScript('каток'), isFalse);
+    expect(LocalEngine.hasForeignScript('позвольте вам войти'), isFalse);
+    expect(LocalEngine.hasForeignScript('café naïve — «привет», №5'), isFalse);
+    expect(LocalEngine.hasForeignScript('hello — world… 123!'), isFalse);
+    expect(LocalEngine.hasForeignScript(''), isFalse);
+  });
+
+  test(
+    'LocalEngine: мусорная письменность в ответе считается ошибкой',
+    () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      const channel = MethodChannel('dev.slovo/local_translate');
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+            channel,
+            (call) async => 'зала溜жки на коньках',
+          );
+      addTearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null),
+      );
+      // Иероглиф в русском тексте — сбой модели, а не перевод: экран должен
+      // показать карточку ошибки с «Повторить» и «Онлайн-режим».
+      await expectLater(
+        LocalEngine().translate('skating rink', from: 'en', to: 'ru'),
+        throwsException,
+      );
+    },
+  );
+
+  test('LocalEngine: нормальный ответ проходит насквозь', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    const channel = MethodChannel('dev.slovo/local_translate');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async => 'каток');
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null),
+    );
+    expect(
+      await LocalEngine().translate('skating rink', from: 'en', to: 'ru'),
+      'каток',
+    );
+  });
+
   test('LocalEngine: пустой ответ канала считается ошибкой', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
     const channel = MethodChannel('dev.slovo/local_translate');

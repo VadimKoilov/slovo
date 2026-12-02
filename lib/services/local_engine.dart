@@ -13,18 +13,55 @@ class LocalEngine {
 
   static const _channel = MethodChannel('dev.slovo/local_translate');
 
+  /// Диапазоны письменностей, которые не могут встретиться в переводе
+  /// на английский или русский. Нейросети на устройстве (системная на
+  /// macOS, ML Kit на Android) иногда вставляют чужие знаки: например,
+  /// «skating rink» → «зала溜жки на коньках» (U+6E9C). Такой ответ —
+  /// сбой модели, а не перевод.
+  static const _foreignRanges = [
+    [0x0590, 0x05FF], // иврит
+    [0x0600, 0x06FF], // арабский
+    [0x0750, 0x077F], // арабский, дополнение
+    [0x08A0, 0x08FF], // арабский, расширенный
+    [0x0900, 0x097F], // деванагари
+    [0x0E00, 0x0E7F], // тайский
+    [0x1100, 0x11FF], // хангыль джамо
+    [0x3000, 0x303F], // CJK-пунктуация
+    [0x3040, 0x309F], // хирагана
+    [0x30A0, 0x30FF], // катакана
+    [0x3400, 0x4DBF], // CJK, расширение A
+    [0x4E00, 0x9FFF], // CJK, основной блок
+    [0xAC00, 0xD7AF], // хангыль слоги
+    [0xF900, 0xFAFF], // CJK-совместимость
+  ];
+
+  /// true, если в тексте есть знаки письменностей, невозможных для en⇄ru.
+  static bool hasForeignScript(String text) {
+    for (final ch in text.runes) {
+      for (final r in _foreignRanges) {
+        if (ch >= r[0] && ch <= r[1]) return true;
+      }
+    }
+    return false;
+  }
+
   Future<String> translate(
     String text, {
     required String from,
     required String to,
   }) async {
+    final String output;
     if (Platform.isMacOS) {
-      return _translateMacos(text, from, to);
+      output = await _translateMacos(text, from, to);
+    } else if (Platform.isAndroid) {
+      output = await _translateAndroid(text, from, to);
+    } else {
+      throw Exception('Локальный перевод недоступен на этой платформе');
     }
-    if (Platform.isAndroid) {
-      return _translateAndroid(text, from, to);
+    if (hasForeignScript(output)) {
+      throw Exception('Локальный перевод вернул нечитаемый текст');
     }
-    throw Exception('Локальный перевод недоступен на этой платформе');
+    return output;
   }
 
   Future<String> _translateMacos(String text, String from, String to) async {
