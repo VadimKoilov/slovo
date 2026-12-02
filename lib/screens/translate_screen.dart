@@ -13,7 +13,11 @@ import '../widgets/note_block.dart';
 /// (мгновенно и офлайн) и онлайн (со словарными вариантами). Направление
 /// определяется по языку ввода, перевод можно сохранить.
 class TranslateScreen extends StatefulWidget {
-  const TranslateScreen({super.key, required this.store, required this.settings});
+  const TranslateScreen({
+    super.key,
+    required this.store,
+    required this.settings,
+  });
 
   final WordStore store;
   final Settings settings;
@@ -57,8 +61,7 @@ class _TranslateScreenState extends State<TranslateScreen> {
 
   String get _to => _from == 'en' ? 'ru' : 'en';
 
-  String get _output =>
-      _displayOverride ?? _result?.output ?? '';
+  String get _output => _displayOverride ?? _result?.output ?? '';
 
   void _onChanged() {
     _debounce?.cancel();
@@ -81,10 +84,12 @@ class _TranslateScreenState extends State<TranslateScreen> {
   }
 
   Future<void> _translate(String text) async {
-    // Режим фиксируется на момент запроса: если пользователь переключил
-    // «локально ↔ онлайн», пока запрос летел, его ответ устарел — как и
-    // ответ по другому тексту или направлению.
+    // Режим и направление фиксируются на момент запроса: если пользователь
+    // переключил «локально ↔ онлайн» или поменял направление, пока запрос
+    // летел, его ответ устарел — как и ответ по другому тексту.
     final modeAtRequest = _mode;
+    final fromAtRequest = _from;
+    final toAtRequest = _to;
     setState(() {
       _loading = true;
       _error = null;
@@ -93,20 +98,28 @@ class _TranslateScreenState extends State<TranslateScreen> {
     try {
       final Translation t;
       if (modeAtRequest == 'local') {
-        final output = await _local.translate(text, from: _from, to: _to);
+        final output = await _local.translate(
+          text,
+          from: fromAtRequest,
+          to: toAtRequest,
+        );
         t = Translation(
           input: text,
           output: output,
-          from: _from,
-          to: _to,
+          from: fromAtRequest,
+          to: toAtRequest,
           dict: const [],
         );
       } else {
-        t = await TranslatorService.translate(text, from: _from, to: _to);
+        t = await TranslatorService.translate(
+          text,
+          from: fromAtRequest,
+          to: toAtRequest,
+        );
       }
       if (!mounted ||
           _controller.text.trim() != text ||
-          _from != t.from ||
+          _from != fromAtRequest ||
           _mode != modeAtRequest) {
         return; // устаревший ответ
       }
@@ -118,6 +131,7 @@ class _TranslateScreenState extends State<TranslateScreen> {
     } catch (e) {
       if (!mounted ||
           _controller.text.trim() != text ||
+          _from != fromAtRequest ||
           _mode != modeAtRequest) {
         return;
       }
@@ -125,8 +139,8 @@ class _TranslateScreenState extends State<TranslateScreen> {
         _error = e.toString().contains('HTTP 429')
             ? 'Переводчик просит подождать: слишком много запросов'
             : modeAtRequest == 'local'
-                ? 'Локальный перевод не сработал — попробуйте онлайн-режим'
-                : 'Не удалось связаться с переводчиком';
+            ? 'Локальный перевод не сработал — попробуйте онлайн-режим'
+            : 'Не удалось связаться с переводчиком';
         _loading = false;
       });
     }
@@ -177,9 +191,11 @@ class _TranslateScreenState extends State<TranslateScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(
-          content: Text('Не удалось записать словарь — слово не сохранено'),
-        ));
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Не удалось записать словарь — слово не сохранено'),
+          ),
+        );
       return;
     }
     if (!mounted) return;
@@ -188,7 +204,9 @@ class _TranslateScreenState extends State<TranslateScreen> {
       ..showSnackBar(
         SnackBar(
           content: Text(
-            added ? 'Слово сохранено — оно в разделе «Слова»' : 'Это слово уже в словаре',
+            added
+                ? 'Слово сохранено — оно в разделе «Слова»'
+                : 'Это слово уже в словаре',
           ),
         ),
       );
@@ -217,8 +235,9 @@ class _TranslateScreenState extends State<TranslateScreen> {
                   style: Type.bodyLarge,
                   decoration: InputDecoration(
                     hintText: 'Введите слово или фразу…',
-                    hintStyle:
-                        Type.bodyLarge.copyWith(color: Inks.muted.withValues(alpha: 0.65)),
+                    hintStyle: Type.bodyLarge.copyWith(
+                      color: Inks.muted.withValues(alpha: 0.65),
+                    ),
                     border: InputBorder.none,
                     isCollapsed: true,
                     suffixIcon: _controller.text.trim().isEmpty
@@ -272,7 +291,10 @@ class _TranslateScreenState extends State<TranslateScreen> {
               const SizedBox(
                 width: 13,
                 height: 13,
-                child: CircularProgressIndicator(strokeWidth: 2, color: Inks.inkBlue),
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Inks.inkBlue,
+                ),
               ),
               const SizedBox(width: 10),
               Text('Переводим…', style: Type.label),
@@ -291,14 +313,21 @@ class _TranslateScreenState extends State<TranslateScreen> {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.cloud_off_rounded, size: 16, color: Inks.penRed),
+                  const Icon(
+                    Icons.cloud_off_rounded,
+                    size: 16,
+                    color: Inks.penRed,
+                  ),
                   const SizedBox(width: 8),
                   Text(_error!, style: Type.body),
                 ],
               ),
               TextButton(
-                onPressed: () =>
-                    _translate(_requestedText.isEmpty ? _controller.text.trim() : _requestedText),
+                onPressed: () => _translate(
+                  _requestedText.isEmpty
+                      ? _controller.text.trim()
+                      : _requestedText,
+                ),
                 style: TextButton.styleFrom(textStyle: Type.button),
                 child: const Text('Повторить'),
               ),
@@ -321,7 +350,10 @@ class _TranslateScreenState extends State<TranslateScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('Здесь появится перевод', style: Type.entrySub.copyWith(color: Inks.muted)),
+              Text(
+                'Здесь появится перевод',
+                style: Type.entrySub.copyWith(color: Inks.muted),
+              ),
               const SizedBox(height: 6),
               Text(
                 'Перевод работает в обе стороны: начните печатать —\nнаправление определится само.',
@@ -341,10 +373,7 @@ class _TranslateScreenState extends State<TranslateScreen> {
         children: [
           Row(
             children: [
-              Text(
-                t.to == 'ru' ? 'русский' : 'английский',
-                style: Type.label,
-              ),
+              Text(t.to == 'ru' ? 'русский' : 'английский', style: Type.label),
               const Spacer(),
               FilledButton.icon(
                 onPressed: _save,
@@ -355,10 +384,13 @@ class _TranslateScreenState extends State<TranslateScreen> {
                 label: Text(saved ? 'Сохранено' : 'Сохранить'),
                 style: FilledButton.styleFrom(
                   foregroundColor: saved ? Inks.zachet : Inks.inkBlue,
-                  backgroundColor:
-                      (saved ? Inks.zachet : Inks.inkBlue).withValues(alpha: 0.10),
+                  backgroundColor: (saved ? Inks.zachet : Inks.inkBlue)
+                      .withValues(alpha: 0.10),
                   textStyle: Type.button.copyWith(fontSize: 13),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
                   minimumSize: Size.zero,
                 ),
               ),
@@ -391,7 +423,8 @@ class _TranslateScreenState extends State<TranslateScreen> {
                           _DictChip(
                             term: term,
                             selected: _displayOverride == term,
-                            onTap: () => setState(() => _displayOverride = term),
+                            onTap: () =>
+                                setState(() => _displayOverride = term),
                           ),
                       ],
                     ),
@@ -408,11 +441,7 @@ class _TranslateScreenState extends State<TranslateScreen> {
 }
 
 class _LangChip extends StatelessWidget {
-  const _LangChip({
-    required this.from,
-    required this.to,
-    required this.onTap,
-  });
+  const _LangChip({required this.from, required this.to, required this.onTap});
 
   final String from;
   final String to;
@@ -431,7 +460,11 @@ class _LangChip extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               _LangSquare(code: from.toUpperCase()),
-              const Icon(Icons.arrow_right_alt_rounded, size: 18, color: Inks.muted),
+              const Icon(
+                Icons.arrow_right_alt_rounded,
+                size: 18,
+                color: Inks.muted,
+              ),
               _LangSquare(code: to.toUpperCase()),
             ],
           ),
@@ -486,7 +519,9 @@ class _EngineToggle extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
           decoration: BoxDecoration(
-            color: selected ? Inks.inkBlue.withValues(alpha: 0.10) : Colors.transparent,
+            color: selected
+                ? Inks.inkBlue.withValues(alpha: 0.10)
+                : Colors.transparent,
             borderRadius: BorderRadius.circular(7),
           ),
           child: Text(

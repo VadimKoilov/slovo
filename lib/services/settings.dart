@@ -16,5 +16,9 @@ class Settings {
     return _engineModes.contains(value) ? value! : 'local';
   }
 
-  set engineMode(String value) => _prefs.setString(_engineKey, value);
+  /// Сбой записи не роняет переключение: режим применён в интерфейсе,
+  /// а после перезапуска вернётся прежнее сохранённое значение.
+  set engineMode(String value) {
+    _prefs.setString(_engineKey, value).catchError((_) => false);
+  }
 }

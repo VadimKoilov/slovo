@@ -21,6 +21,25 @@ Future<WordStore> storeWith(Map<String, Object> initial) async {
   return store;
 }
 
+/// Хранилище с «переполненным диском»: чтение работает, любая запись падает.
+class _BrokenDiskPrefs implements SharedPreferences {
+  _BrokenDiskPrefs([this._savedWords]);
+
+  final String? _savedWords;
+
+  @override
+  String? getString(String key) => key == 'saved_words' ? _savedWords : null;
+
+  @override
+  Future<bool> setString(String key, String value) async {
+    throw Exception('диск переполнен');
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      throw UnimplementedError(invocation.memberName.toString());
+}
+
 void main() {
   test('добавление, дедупликация и порядок (новые сверху)', () async {
     final store = await storeWith({});
@@ -59,14 +78,18 @@ void main() {
       ru: 'впустить',
       createdAt: 1000,
     ).toJson();
-    final raw = jsonEncode([good, {'id': 2}]); // нет en/ru → бросит при парсинге
+    final raw = jsonEncode([
+      good,
+      {'id': 2},
+    ]); // нет en/ru → бросит при парсинге
     final store = await storeWith({'saved_words': raw});
 
     expect(store.words.length, 1, reason: 'хорошая запись должна остаться');
     expect(store.words.single.en, 'let you in');
     expect(
-      await SharedPreferences.getInstance()
-          .then((p) => p.getString('saved_words_corrupt')),
+      await SharedPreferences.getInstance().then(
+        (p) => p.getString('saved_words_corrupt'),
+      ),
       raw,
       reason: 'сырые данные должны попасть в резервный ключ',
     );
@@ -76,10 +99,39 @@ void main() {
     final store = await storeWith({'saved_words': 'не json{{'});
     expect(store.words, isEmpty);
     expect(
-      await SharedPreferences.getInstance()
-          .then((p) => p.getString('saved_words_corrupt')),
+      await SharedPreferences.getInstance().then(
+        (p) => p.getString('saved_words_corrupt'),
+      ),
       'не json{{',
     );
+  });
+
+  test('load: переполненный диск не роняет запуск (битые записи)', () async {
+    final good = SavedWord(
+      id: '1',
+      en: 'let you in',
+      ru: 'впустить',
+      createdAt: 1000,
+    ).toJson();
+    final raw = jsonEncode([
+      good,
+      {'id': 2},
+    ]);
+    final store = WordStore(_BrokenDiskPrefs(raw));
+
+    await store.load();
+
+    expect(
+      store.words.single.en,
+      'let you in',
+      reason: 'распознанные слова остаются в памяти, сбой записи не мешает',
+    );
+  });
+
+  test('load: переполненный диск не роняет запуск (нечитаемый JSON)', () async {
+    final store = WordStore(_BrokenDiskPrefs('не json{{'));
+    await store.load();
+    expect(store.words, isEmpty);
   });
 
   test('удаление возвращает слово, restore ставит его на место', () async {
@@ -109,8 +161,11 @@ void main() {
   test('Settings: битый engine_mode откатывается на локальный', () async {
     SharedPreferences.setMockInitialValues({'engine_mode': 'сломано'});
     final settings = Settings(await SharedPreferences.getInstance());
-    expect(settings.engineMode, 'local',
-        reason: 'некорректное значение не должно уводить в онлайн молча');
+    expect(
+      settings.engineMode,
+      'local',
+      reason: 'некорректное значение не должно уводить в онлайн молча',
+    );
   });
 
   test('Settings: корректные значения читаются как есть', () async {
@@ -119,14 +174,28 @@ void main() {
     expect(settings.engineMode, 'online');
   });
 
+  test('Settings: сбой записи режима не роняет переключение', () async {
+    final settings = Settings(_BrokenDiskPrefs());
+    settings.engineMode = 'online';
+    // Даём сбойной записи доехать: до фикса это падает как необработанная
+    // асинхронная ошибка, а не молчит.
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    expect(
+      settings.engineMode,
+      'local',
+      reason: 'запись не удалась — читается прежнее',
+    );
+  });
+
   test('LocalEngine: пустой ответ канала считается ошибкой', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
     const channel = MethodChannel('dev.slovo/local_translate');
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async => null);
     addTearDown(
-        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .setMockMethodCallHandler(channel, null));
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null),
+    );
     // null от канала — не «пустой перевод», а сбой: экран должен показать
     // карточку ошибки, как это делает онлайн-парсер.
     await expectLater(
@@ -149,21 +218,27 @@ void main() {
       // Кириллица в теле: только через utf8-байты (String-конструктор
       // кодирует latin1 и бросает исключение).
       return http.Response.bytes(
-        utf8.encode(jsonEncode({
-          'sentences': [
-            {'trans': 'настойчивость', 'orig': 'perseverance'},
-          ],
-          'dict': [
-            {
-              'pos': 'noun',
-              'terms': ['настойчивость', 'упорство'],
-            },
-          ],
-        })),
+        utf8.encode(
+          jsonEncode({
+            'sentences': [
+              {'trans': 'настойчивость', 'orig': 'perseverance'},
+            ],
+            'dict': [
+              {
+                'pos': 'noun',
+                'terms': ['настойчивость', 'упорство'],
+              },
+            ],
+          }),
+        ),
         200,
       );
     });
-    final t = await TranslatorService.translate('perseverance', from: 'en', to: 'ru');
+    final t = await TranslatorService.translate(
+      'perseverance',
+      from: 'en',
+      to: 'ru',
+    );
     expect(t.output, 'настойчивость');
     expect(t.dict.single.pos, 'noun');
     expect(TranslatorService.posLabel('noun'), 'сущ.');
@@ -181,21 +256,24 @@ void main() {
     );
   });
 
-  test('парсер: пустой список предложений и HTTP 429 бросают исключение', () async {
-    TranslatorService.clientOverride = MockClient((request) async {
-      return http.Response(jsonEncode({'sentences': []}), 200);
-    });
-    expect(
-      () => TranslatorService.translate('x', from: 'en', to: 'ru'),
-      throwsException,
-    );
+  test(
+    'парсер: пустой список предложений и HTTP 429 бросают исключение',
+    () async {
+      TranslatorService.clientOverride = MockClient((request) async {
+        return http.Response(jsonEncode({'sentences': []}), 200);
+      });
+      expect(
+        () => TranslatorService.translate('x', from: 'en', to: 'ru'),
+        throwsException,
+      );
 
-    TranslatorService.clientOverride = MockClient((request) async {
-      return http.Response('too many requests', 429);
-    });
-    expect(
-      () => TranslatorService.translate('x', from: 'en', to: 'ru'),
-      throwsException,
-    );
-  });
+      TranslatorService.clientOverride = MockClient((request) async {
+        return http.Response('too many requests', 429);
+      });
+      expect(
+        () => TranslatorService.translate('x', from: 'en', to: 'ru'),
+        throwsException,
+      );
+    },
+  );
 }

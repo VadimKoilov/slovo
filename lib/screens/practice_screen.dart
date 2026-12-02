@@ -88,29 +88,41 @@ class _PracticeScreenState extends State<PracticeScreen> {
       await widget.store.toggleLearned(id);
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Не удалось записать словарь — прогресс мог не сохраниться'),
-      ));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Не удалось записать словарь — прогресс мог не сохраниться',
+          ),
+        ),
+      );
     }
   }
 
   Future<void> _know() async {
-    if (!_review) await _safeToggle(_current.id);
+    // Защита от двойного тапа: состояние сдвигаем синхронно, кнопки
+    // скрываются сразу, повторный тап до перестройки дерева игнорируется.
+    if (!_revealed) return;
+    final id = _current.id;
     setState(() {
       _knownCount++;
       _pos++;
       _revealed = false;
       if (_pos >= _deck.length) _finished = true;
     });
+    // Запись после перестройки: «Заново» во время записи не портит
+    // сессию — идёт фиксация конкретного слова, а не положения в колоде.
+    if (!_review) await _safeToggle(id);
   }
 
   Future<void> _dontKnow() async {
-    if (_review) await _safeToggle(_current.id);
+    if (!_revealed) return;
+    final id = _current.id;
     final card = _deck.removeAt(_pos);
     final front = _frontIsEn.removeAt(_pos);
     _deck.add(card);
     _frontIsEn.add(front);
     setState(() => _revealed = false);
+    if (_review) await _safeToggle(id);
   }
 
   @override
@@ -171,7 +183,10 @@ class _PracticeScreenState extends State<PracticeScreen> {
               onPressed: () => _start(review: _review),
               style: TextButton.styleFrom(
                 foregroundColor: Inks.muted,
-                textStyle: Type.button.copyWith(fontSize: 13, fontWeight: FontWeight.w500),
+                textStyle: Type.button.copyWith(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
               child: const Text('Заново'),
             ),
@@ -270,7 +285,9 @@ class _PracticeScreenState extends State<PracticeScreen> {
           child: child,
           builder: (context, widget) {
             final isUnder = child.key != ValueKey<bool>(_revealed);
-            final value = isUnder ? min(rotation.value, pi / 2) : rotation.value;
+            final value = isUnder
+                ? min(rotation.value, pi / 2)
+                : rotation.value;
             return Transform(
               transform: Matrix4.rotationY(value),
               alignment: Alignment.center,
@@ -335,7 +352,10 @@ class _EmptyCard extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('Сначала сохраните слова', style: Type.headword.copyWith(fontSize: 20)),
+            Text(
+              'Сначала сохраните слова',
+              style: Type.headword.copyWith(fontSize: 20),
+            ),
             const SizedBox(height: 8),
             Text(
               'Переведите что-нибудь в переводчике и сохраните —\nиз этих слов соберутся карточки.',
@@ -361,7 +381,11 @@ class _EmptyCard extends StatelessWidget {
 }
 
 class _SessionCard extends StatelessWidget {
-  const _SessionCard({required this.knownCount, required this.onRepeat, required this.onBrowse});
+  const _SessionCard({
+    required this.knownCount,
+    required this.onRepeat,
+    required this.onBrowse,
+  });
 
   final int knownCount;
   final VoidCallback onRepeat;
@@ -375,7 +399,10 @@ class _SessionCard extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('Зачёт!', style: Type.headword.copyWith(fontSize: 26, color: Inks.zachet)),
+            Text(
+              'Зачёт!',
+              style: Type.headword.copyWith(fontSize: 26, color: Inks.zachet),
+            ),
             const SizedBox(height: 8),
             Text('Отвечено верно: $knownCount', style: Type.body),
             const SizedBox(height: 18),
@@ -429,7 +456,10 @@ class _AllLearnedCard extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('Всё выучено — зачёт!', style: Type.headword.copyWith(fontSize: 24, color: Inks.zachet)),
+            Text(
+              'Всё выучено — зачёт!',
+              style: Type.headword.copyWith(fontSize: 24, color: Inks.zachet),
+            ),
             const SizedBox(height: 8),
             Text(
               'Каждое слово отмечено зелёным. Можно повторить\nвыученные или пополнить словарь новыми словами.',

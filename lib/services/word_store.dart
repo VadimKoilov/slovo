@@ -21,6 +21,9 @@ class WordStore extends ChangeNotifier {
 
   /// Загружает словарь. Повреждённые записи пропускаются, а сырые данные
   /// копятся в резервный ключ — одна плохая запись не стирает словарь.
+  /// Сбой записи (например, переполненный диск) не роняет запуск:
+  /// распознанные слова остаются в памяти, резерв дозапишется при
+  /// следующем удачном запуске.
   Future<void> load() async {
     final raw = _prefs.getString(_key);
     if (raw != null) {
@@ -39,23 +42,33 @@ class WordStore extends ChangeNotifier {
           ..clear()
           ..addAll(parsed);
         if (corrupt) {
-          await _prefs.setString('${_key}_corrupt', raw);
-          await _persist();
+          await _backupRaw(raw);
+          // Начисто переписываем основной ключ очищенным списком.
+          try {
+            await _persist();
+          } catch (_) {}
         }
       } catch (_) {
         // JSON не читается целиком: ничего не перезаписываем,
         // сырую строку оставляем в резерве.
-        await _prefs.setString('${_key}_corrupt', raw);
+        await _backupRaw(raw);
       }
     }
     notifyListeners();
   }
 
+  /// Сырьё — в резервный ключ. Сбой записи молча пропускается.
+  Future<void> _backupRaw(String raw) async {
+    try {
+      await _prefs.setString('${_key}_corrupt', raw);
+    } catch (_) {}
+  }
+
   bool contains(String en, String ru) => _words.any(
-        (w) =>
-            w.en.toLowerCase() == en.toLowerCase() &&
-            w.ru.toLowerCase() == ru.toLowerCase(),
-      );
+    (w) =>
+        w.en.toLowerCase() == en.toLowerCase() &&
+        w.ru.toLowerCase() == ru.toLowerCase(),
+  );
 
   /// Добавляет пару; false — если она уже в словаре (без учёта регистра).
   Future<bool> add(String en, String ru) async {
@@ -100,6 +113,8 @@ class WordStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _persist() =>
-      _prefs.setString(_key, jsonEncode(_words.map((w) => w.toJson()).toList()));
+  Future<void> _persist() => _prefs.setString(
+    _key,
+    jsonEncode(_words.map((w) => w.toJson()).toList()),
+  );
 }
