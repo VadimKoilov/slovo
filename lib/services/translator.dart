@@ -90,16 +90,14 @@ class TranslatorService {
         .get(
           uri,
           headers: {
-            'User-Agent':
-                'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36',
+            'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36',
           },
         )
         .timeout(const Duration(seconds: 12));
     if (res.statusCode != 200) {
       throw Exception('HTTP ${res.statusCode}');
     }
-    final data =
-        jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+    final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
     final sentences = (data['sentences'] as List?) ?? const [];
     final output = sentences
         .whereType<Map>()
@@ -110,12 +108,14 @@ class TranslatorService {
     }
     final dict = ((data['dict'] as List?) ?? const [])
         .whereType<Map>()
-        .map((e) => DictEntry(
-              pos: (e['pos'] ?? '') as String,
-              terms: ((e['terms'] as List?) ?? const [])
-                  .whereType<String>()
-                  .toList(),
-            ))
+        .map(
+          (e) => DictEntry(
+            pos: (e['pos'] ?? '') as String,
+            terms: ((e['terms'] as List?) ?? const [])
+                .whereType<String>()
+                .toList(),
+          ),
+        )
         .where((d) => d.terms.isNotEmpty)
         .toList();
     return Translation(

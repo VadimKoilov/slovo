@@ -37,15 +37,18 @@ class SlovoApp extends StatelessWidget {
       title: 'Слово',
       debugShowCheckedModeBanner: false,
       theme: _theme(),
-      home: HomeShell(store: store, settings: settings, practiceRng: practiceRng),
+      home: HomeShell(
+        store: store,
+        settings: settings,
+        practiceRng: practiceRng,
+      ),
     );
   }
 }
 
 ThemeData _theme() {
-  final scheme = ColorScheme.fromSeed(seedColor: Inks.inkBlue).copyWith(
-    surface: Inks.paper,
-  );
+  final scheme = ColorScheme.fromSeed(seedColor: Inks.inkBlue)
+      .copyWith(surface: Inks.paper);
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
@@ -54,7 +57,10 @@ ThemeData _theme() {
     dividerTheme: const DividerThemeData(color: Inks.hairline, thickness: 1),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: Inks.graphite,
-      contentTextStyle: GoogleFonts.ibmPlexSans(fontSize: 14, color: Inks.paper),
+      contentTextStyle: GoogleFonts.ibmPlexSans(
+        fontSize: 14,
+        color: Inks.paper,
+      ),
       behavior: SnackBarBehavior.floating,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
     ),

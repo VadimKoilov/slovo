@@ -13,7 +13,11 @@ class LocalEngine {
 
   static const _channel = MethodChannel('dev.slovo/local_translate');
 
-  Future<String> translate(String text, {required String from, required String to}) async {
+  Future<String> translate(
+    String text, {
+    required String from,
+    required String to,
+  }) async {
     if (Platform.isMacOS) {
       return _translateMacos(text, from, to);
     }
@@ -25,7 +29,8 @@ class LocalEngine {
 
   Future<String> _translateMacos(String text, String from, String to) async {
     try {
-      final output = await _channel.invokeMethod<String>('translate', {
+      final output =
+          await _channel.invokeMethod<String>('translate', {
             'text': text,
             'from': from,
             'to': to,
@@ -43,12 +48,16 @@ class LocalEngine {
   }
 
   Future<String> _translateAndroid(String text, String from, String to) async {
-    final source =
-        from == 'ru' ? TranslateLanguage.russian : TranslateLanguage.english;
-    final target =
-        to == 'ru' ? TranslateLanguage.russian : TranslateLanguage.english;
-    final translator =
-        OnDeviceTranslator(sourceLanguage: source, targetLanguage: target);
+    final source = from == 'ru'
+        ? TranslateLanguage.russian
+        : TranslateLanguage.english;
+    final target = to == 'ru'
+        ? TranslateLanguage.russian
+        : TranslateLanguage.english;
+    final translator = OnDeviceTranslator(
+      sourceLanguage: source,
+      targetLanguage: target,
+    );
     try {
       // Нативная сторона сама вызывает downloadModelIfNeeded перед переводом.
       return await translator.translateText(text);

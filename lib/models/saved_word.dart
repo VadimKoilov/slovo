@@ -22,26 +22,26 @@ class SavedWord {
   final int createdAt;
 
   factory SavedWord.fromJson(Map<dynamic, dynamic> json) => SavedWord(
-        id: json['id'] as String,
-        en: json['en'] as String,
-        ru: json['ru'] as String,
-        learned: (json['learned'] ?? false) as bool,
-        createdAt: (json['createdAt'] ?? 0) as int,
-      );
+    id: json['id'] as String,
+    en: json['en'] as String,
+    ru: json['ru'] as String,
+    learned: (json['learned'] ?? false) as bool,
+    createdAt: (json['createdAt'] ?? 0) as int,
+  );
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'en': en,
-        'ru': ru,
-        'learned': learned,
-        'createdAt': createdAt,
-      };
+    'id': id,
+    'en': en,
+    'ru': ru,
+    'learned': learned,
+    'createdAt': createdAt,
+  };
 
   SavedWord copyWith({bool? learned}) => SavedWord(
-        id: id,
-        en: en,
-        ru: ru,
-        learned: learned ?? this.learned,
-        createdAt: createdAt,
-      );
+    id: id,
+    en: en,
+    ru: ru,
+    learned: learned ?? this.learned,
+    createdAt: createdAt,
+  );
 }

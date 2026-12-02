@@ -20,11 +20,11 @@ abstract final class Inks {
 /// словарные статьи (головной слов и перевод); IBM Plex Sans — интерфейс.
 abstract final class Type {
   static TextStyle wordmark(double size) => GoogleFonts.unbounded(
-        fontSize: size,
-        fontWeight: FontWeight.w700,
-        color: Inks.graphite,
-        height: 1.1,
-      );
+    fontSize: size,
+    fontWeight: FontWeight.w700,
+    color: Inks.graphite,
+    height: 1.1,
+  );
 
   static final TextStyle sectionTitle = GoogleFonts.unbounded(
     fontSize: 20,

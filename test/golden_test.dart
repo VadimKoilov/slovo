@@ -24,22 +24,24 @@ void mockTranslator() {
     final q = request.url.queryParameters['q'] ?? '';
     // Кириллица в теле — только через utf8-байты.
     return http.Response.bytes(
-      utf8.encode(jsonEncode({
-        'sentences': [
-          {'trans': 'впустить', 'orig': q},
-        ],
-        'dict': [
-          {
-            'pos': 'verb',
-            'terms': ['впускать', 'разрешить войти'],
-          },
-          {
-            'pos': 'phrase',
-            'terms': ['дать войти', 'пустить внутрь'],
-          },
-        ],
-        'src': 'en',
-      })),
+      utf8.encode(
+        jsonEncode({
+          'sentences': [
+            {'trans': 'впустить', 'orig': q},
+          ],
+          'dict': [
+            {
+              'pos': 'verb',
+              'terms': ['впускать', 'разрешить войти'],
+            },
+            {
+              'pos': 'phrase',
+              'terms': ['дать войти', 'пустить внутрь'],
+            },
+          ],
+          'src': 'en',
+        }),
+      ),
       200,
     );
   });
@@ -73,21 +75,27 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     final prefs = await SharedPreferences.getInstance();
-    await tester.pumpWidget(SlovoApp(
-      store: store,
-      settings: Settings(prefs),
-      practiceRng: Random(42),
-    ));
+    await tester.pumpWidget(
+      SlovoApp(
+        store: store,
+        settings: Settings(prefs),
+        practiceRng: Random(42),
+      ),
+    );
     await tester.pumpAndSettle(const Duration(seconds: 2));
 
     await tester.enterText(find.byType(TextField).first, 'let you in');
     await tester.pump(const Duration(milliseconds: 700));
     await tester.pumpAndSettle(const Duration(seconds: 2));
-    await expectLater(find.byType(SlovoApp),
-        matchesGoldenFile('goldens/translate_phone.png'));
+    await expectLater(
+      find.byType(SlovoApp),
+      matchesGoldenFile('goldens/translate_phone.png'),
+    );
   });
 
-  testWidgets('тренировка подхватывает слова, сохранённые после запуска', (tester) async {
+  testWidgets('тренировка подхватывает слова, сохранённые после запуска', (
+    tester,
+  ) async {
     mockTranslator();
     final store = await seededStore(empty: true);
     tester.view.devicePixelRatio = 1;
@@ -96,11 +104,13 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     final prefs = await SharedPreferences.getInstance();
-    await tester.pumpWidget(SlovoApp(
-      store: store,
-      settings: Settings(prefs),
-      practiceRng: Random(42),
-    ));
+    await tester.pumpWidget(
+      SlovoApp(
+        store: store,
+        settings: Settings(prefs),
+        practiceRng: Random(42),
+      ),
+    );
     await tester.pumpAndSettle(const Duration(seconds: 2));
 
     // Пустой словарь — приглашение сохранить слова.
@@ -131,34 +141,46 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     final prefs = await SharedPreferences.getInstance();
-    await tester.pumpWidget(SlovoApp(
-      store: store,
-      settings: Settings(prefs),
-      practiceRng: Random(42),
-    ));
+    await tester.pumpWidget(
+      SlovoApp(
+        store: store,
+        settings: Settings(prefs),
+        practiceRng: Random(42),
+      ),
+    );
     await tester.pumpAndSettle(const Duration(seconds: 2));
     await expectLater(
-        find.byType(SlovoApp), matchesGoldenFile('goldens/translate_empty.png'));
+      find.byType(SlovoApp),
+      matchesGoldenFile('goldens/translate_empty.png'),
+    );
 
     await tester.enterText(find.byType(TextField).first, 'let you in');
     await tester.pump(const Duration(milliseconds: 700));
     await tester.pumpAndSettle(const Duration(seconds: 4));
-    await expectLater(find.byType(SlovoApp),
-        matchesGoldenFile('goldens/translate_result.png'));
+    await expectLater(
+      find.byType(SlovoApp),
+      matchesGoldenFile('goldens/translate_result.png'),
+    );
 
     await tester.tap(find.text('Слова'));
     await tester.pumpAndSettle();
     await expectLater(
-        find.byType(SlovoApp), matchesGoldenFile('goldens/words.png'));
+      find.byType(SlovoApp),
+      matchesGoldenFile('goldens/words.png'),
+    );
 
     await tester.tap(find.text('Тренировка'));
     await tester.pumpAndSettle();
     await expectLater(
-        find.byType(SlovoApp), matchesGoldenFile('goldens/practice_front.png'));
+      find.byType(SlovoApp),
+      matchesGoldenFile('goldens/practice_front.png'),
+    );
 
     await tester.tap(find.byType(NoteBlock).last);
     await tester.pumpAndSettle(const Duration(seconds: 1));
-    await expectLater(find.byType(SlovoApp),
-        matchesGoldenFile('goldens/practice_back.png'));
+    await expectLater(
+      find.byType(SlovoApp),
+      matchesGoldenFile('goldens/practice_back.png'),
+    );
   });
 }

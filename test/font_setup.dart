@@ -49,14 +49,17 @@ void setupTestFonts() {
 
       // Иконочный шрифт движок в тестовой среде сам не регистрирует:
       // без этого в эталонах вместо иконок — «тофу»-квадраты.
-      final manifest =
-          jsonDecode(await rootBundle.loadString('FontManifest.json'))
-              as List<dynamic>;
+      final manifest = jsonDecode(
+        await rootBundle.loadString('FontManifest.json'),
+      ) as List<dynamic>;
       for (final entry in manifest.cast<Map<String, dynamic>>()) {
         final loader = FontLoader(entry['family'] as String);
-        for (final font in (entry['fonts'] as List<dynamic>? ?? const [])
-            .cast<Map<String, dynamic>>()) {
-          loader.addFont(Future.value(await rootBundle.load(font['asset'] as String)));
+        for (final font
+            in (entry['fonts'] as List<dynamic>? ?? const [])
+                .cast<Map<String, dynamic>>()) {
+          loader.addFont(
+            Future.value(await rootBundle.load(font['asset'] as String)),
+          );
         }
         await loader.load();
       }

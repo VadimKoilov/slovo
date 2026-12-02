@@ -40,7 +40,11 @@ class _HomeShellState extends State<HomeShell> {
     final screens = [
       TranslateScreen(store: store, settings: widget.settings),
       WordsScreen(store: store),
-      PracticeScreen(store: store, onBrowse: () => _select(0), rng: widget.practiceRng),
+      PracticeScreen(
+        store: store,
+        onBrowse: () => _select(0),
+        rng: widget.practiceRng,
+      ),
     ];
     return AnimatedBuilder(
       animation: store,

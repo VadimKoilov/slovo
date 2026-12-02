@@ -27,9 +27,12 @@ class _WordsScreenState extends State<WordsScreen> {
     List<SavedWord> match(List<SavedWord> list) => q.isEmpty
         ? list
         : list
-            .where((w) =>
-                w.en.toLowerCase().contains(q) || w.ru.toLowerCase().contains(q))
-            .toList();
+              .where(
+                (w) =>
+                    w.en.toLowerCase().contains(q) ||
+                    w.ru.toLowerCase().contains(q),
+              )
+              .toList();
 
     return Scaffold(
       backgroundColor: Inks.paper,
@@ -59,15 +62,20 @@ class _WordsScreenState extends State<WordsScreen> {
                 style: Type.body,
                 cursorColor: Inks.inkBlue,
                 decoration: InputDecoration(
-                  prefixIcon:
-                      const Icon(Icons.search_rounded, size: 18, color: Inks.muted),
+                  prefixIcon: const Icon(
+                    Icons.search_rounded,
+                    size: 18,
+                    color: Inks.muted,
+                  ),
                   hintText: 'Поиск по списку',
                   hintStyle: Type.body.copyWith(color: Inks.muted),
                   isDense: true,
                   filled: true,
                   fillColor: Inks.block,
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
                     borderSide: const BorderSide(color: Inks.hairline),
@@ -85,7 +93,8 @@ class _WordsScreenState extends State<WordsScreen> {
               const SizedBox(height: 18),
               if (all.isEmpty)
                 _emptyState()
-              else if (match(store.toLearn).isEmpty && match(store.learned).isEmpty)
+              else if (match(store.toLearn).isEmpty &&
+                  match(store.learned).isEmpty)
                 _noResults()
               else ...[
                 ..._section('Учить', match(store.toLearn)),
@@ -106,7 +115,10 @@ class _WordsScreenState extends State<WordsScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('Ничего не найдено', style: Type.headword.copyWith(fontSize: 18)),
+            Text(
+              'Ничего не найдено',
+              style: Type.headword.copyWith(fontSize: 18),
+            ),
             const SizedBox(height: 6),
             Text(
               'Поиск идёт по английскому и русскому — проверьте запрос.',
@@ -144,8 +156,10 @@ class _WordsScreenState extends State<WordsScreen> {
     return [
       Padding(
         padding: const EdgeInsets.only(left: 4, bottom: 8),
-        child: Text('$title — ${list.length}',
-            style: Type.body.copyWith(fontWeight: FontWeight.w600)),
+        child: Text(
+          '$title — ${list.length}',
+          style: Type.body.copyWith(fontWeight: FontWeight.w600),
+        ),
       ),
       NoteBlock(
         padding: const EdgeInsets.fromLTRB(32, 4, 12, 4),
@@ -171,9 +185,11 @@ class _WordRow extends StatelessWidget {
       removed = await store.remove(word.id);
     } catch (_) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Не удалось записать словарь — слово не удалено'),
-      ));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Не удалось записать словарь — слово не удалено'),
+        ),
+      );
       return;
     }
     if (removed == null || !context.mounted) return;
@@ -189,9 +205,13 @@ class _WordRow extends StatelessWidget {
                 await store.restore(removed!);
               } catch (_) {
                 if (!context.mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                  content: Text('Не удалось записать словарь — слово пропало'),
-                ));
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                      'Не удалось записать словарь — слово пропало',
+                    ),
+                  ),
+                );
               }
             },
           ),
@@ -221,14 +241,16 @@ class _WordRow extends StatelessWidget {
                 await store.toggleLearned(word.id);
               } catch (_) {
                 if (!context.mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                  content: Text('Не удалось записать словарь'),
-                ));
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Не удалось записать словарь')),
+                );
               }
             },
             tooltip: word.learned ? 'Вернуть в учение' : 'Выучено',
             icon: Icon(
-              word.learned ? Icons.check_circle_rounded : Icons.check_circle_outline_rounded,
+              word.learned
+                  ? Icons.check_circle_rounded
+                  : Icons.check_circle_outline_rounded,
               size: 19,
               color: word.learned ? Inks.zachet : Inks.muted,
             ),
