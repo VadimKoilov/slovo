@@ -36,7 +36,9 @@ class _TranslateScreenState extends State<TranslateScreen> {
 
   String? _pinnedFrom; // закреплённый язык ввода; null — авто
   Translation? _result;
-  String? _displayOverride; // выбранный вариант из словаря
+  String? _displayOverride; // выбранный вариант из словаря или своя правка
+  final _editController = TextEditingController();
+  bool _editing = false;
   bool _loading = false;
   String? _error;
   String _requestedText = '';
@@ -51,6 +53,7 @@ class _TranslateScreenState extends State<TranslateScreen> {
   void dispose() {
     _debounce?.cancel();
     _controller.dispose();
+    _editController.dispose();
     super.dispose();
   }
 
@@ -164,6 +167,30 @@ class _TranslateScreenState extends State<TranslateScreen> {
     });
     final text = _controller.text.trim();
     if (text.isNotEmpty) _translate(text);
+  }
+
+  /// Правка результата на месте: в поле попадает то, что сейчас показано —
+  /// машинный перевод, выбранный словарный вариант или предыдущая правка.
+  void _startEdit() {
+    setState(() {
+      _editController.text = _output;
+      _editing = true;
+    });
+  }
+
+  /// Пустая правка ведёт как отмена: затирать перевод пустотой нельзя.
+  void _applyEdit() {
+    setState(() {
+      _editing = false;
+      final text = _editController.text.trim();
+      if (text.isNotEmpty) _displayOverride = text;
+    });
+  }
+
+  void _cancelEdit() {
+    setState(() {
+      _editing = false;
+    });
   }
 
   /// Пара для сохранения — ровно то, что сейчас показано: текст и
@@ -366,6 +393,53 @@ class _TranslateScreenState extends State<TranslateScreen> {
       );
     }
     final outputColor = t.to == 'ru' ? Inks.penRed : Inks.inkBlue;
+    final label = t.to == 'ru' ? 'русский' : 'английский';
+    if (_editing) {
+      // Режим правки: вместо текста результата — поле, вместо «Сохранить» —
+      // «Готово» и крестик. Словарные чипы не нужны, пока правят вручную.
+      return NoteBlock(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Text(label, style: Type.label),
+                const Spacer(),
+                TextButton(
+                  onPressed: _applyEdit,
+                  style: TextButton.styleFrom(textStyle: Type.button),
+                  child: const Text('Готово'),
+                ),
+                IconButton(
+                  onPressed: _cancelEdit,
+                  tooltip: 'Отменить правку',
+                  icon: const Icon(Icons.close_rounded, size: 18),
+                  color: Inks.muted,
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            TextField(
+              controller: _editController,
+              autofocus: true,
+              minLines: 2,
+              maxLines: 6,
+              cursorColor: outputColor,
+              style: Type.translation.copyWith(color: outputColor),
+              decoration: InputDecoration(
+                hintText: 'Свой вариант…',
+                hintStyle: Type.translation.copyWith(
+                  color: Inks.muted.withValues(alpha: 0.65),
+                ),
+                border: InputBorder.none,
+                isCollapsed: true,
+                contentPadding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     final saved = _isSaved;
     return NoteBlock(
       child: Column(
@@ -373,8 +447,14 @@ class _TranslateScreenState extends State<TranslateScreen> {
         children: [
           Row(
             children: [
-              Text(t.to == 'ru' ? 'русский' : 'английский', style: Type.label),
+              Text(label, style: Type.label),
               const Spacer(),
+              IconButton(
+                onPressed: _startEdit,
+                tooltip: 'Свой перевод',
+                icon: const Icon(Icons.edit_rounded, size: 18),
+                color: Inks.muted,
+              ),
               FilledButton.icon(
                 onPressed: _save,
                 icon: Icon(

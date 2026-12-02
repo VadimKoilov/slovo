@@ -258,4 +258,51 @@ void main() {
     await tester.pumpAndSettle(const Duration(seconds: 2));
     expect(find.text('привет'), findsOneWidget);
   });
+
+  testWidgets('своя правка применяется и уходит в словарь', (tester) async {
+    final store = await emptyStore();
+    await pumpTranslator(tester, store);
+
+    await tester.enterText(find.byType(TextField).first, 'let you in');
+    await tester.runAsync(() async {
+      _localReply.complete('впустить');
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    await tester.pumpAndSettle(const Duration(seconds: 2));
+    expect(find.text('впустить'), findsOneWidget);
+
+    // Вход в правку: второй TextField предзаполнен переводом, «Сохранить» скрыта.
+    await tester.tap(find.byTooltip('Свой перевод'));
+    await tester.pumpAndSettle(const Duration(seconds: 2));
+    final editField = find.byType(TextField).at(1);
+    expect(
+      tester.widget<TextField>(editField).controller!.text,
+      'впустить',
+      reason: 'поле правки предзаполняется показанным переводом',
+    );
+    expect(find.text('Сохранить'), findsNothing);
+
+    // Свой вариант, «Готово» — на экране правка вместо машинного текста.
+    await tester.enterText(editField, 'впустить и обрадоваться');
+    await tester.tap(find.text('Готово'));
+    await tester.pumpAndSettle(const Duration(seconds: 2));
+    expect(find.text('впустить и обрадоваться'), findsOneWidget);
+    expect(find.text('впустить'), findsNothing);
+
+    // Повторный вход — поле с применённой правкой; отмена возвращает её же.
+    await tester.tap(find.byTooltip('Свой перевод'));
+    await tester.pumpAndSettle(const Duration(seconds: 2));
+    expect(
+      tester.widget<TextField>(find.byType(TextField).at(1)).controller!.text,
+      'впустить и обрадоваться',
+    );
+    await tester.tap(find.byTooltip('Отменить правку'));
+    await tester.pumpAndSettle(const Duration(seconds: 2));
+
+    // В словарь уходит ровно то, что показано.
+    await tester.tap(find.text('Сохранить'));
+    await tester.pumpAndSettle(const Duration(seconds: 2));
+    expect(store.contains('let you in', 'впустить и обрадоваться'), isTrue);
+    expect(store.contains('let you in', 'впустить'), isFalse);
+  });
 }
